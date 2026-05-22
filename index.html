@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚹 The Urinal Game</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #111827;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  color: #f1f5f9;
+}
+
+/* subtle tile grid on bg */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+.card {
+  width: 100%;
+  max-width: 780px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 20px;
+  padding: 32px;
+  backdrop-filter: blur(12px);
+  position: relative;
+  z-index: 1;
+}
+
+/* ── SCREENS ── */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── WELCOME ── */
+.welcome-icon { font-size: 4em; text-align: center; margin-bottom: 10px; }
+.welcome-title { font-size: 2.2em; font-weight: 800; text-align: center; margin-bottom: 8px; }
+.welcome-sub {
+  text-align: center; color: #94a3b8;
+  font-size: 1.05em; line-height: 1.6; margin-bottom: 28px;
+}
+
+.rules-box {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 28px;
+}
+.rules-box h3 { color: #38bdf8; margin-bottom: 12px; font-size: 1em; letter-spacing:.5px; text-transform:uppercase; }
+.rules-box li { color: #cbd5e1; line-height: 2.2; padding-left: 4px; }
+
+.center { text-align: center; }
+
+/* ── DOOR ── */
+.door-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  perspective: 500px;
+}
+.door-frame {
+  width: 100px;
+  height: 150px;
+  background: #1e1208;
+  border-radius: 8px 8px 0 0;
+  padding: 5px 5px 0;
+  box-shadow: 0 8px 24px rgba(0,0,0,.6);
+}
+.door-panel {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(160deg, #8b5e3c, #5c3518);
+  border-radius: 5px 5px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transform-origin: left center;
+  transition: transform .5s ease;
+  box-shadow: inset 2px 2px 8px rgba(255,255,255,.06);
+}
+.door-wrap:hover .door-panel {
+  transform: rotateY(-45deg);
+}
+.door-sign {
+  font-size: 3em;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
+}
+.door-knob {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 35% 35%, #f5d060, #a07820);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+.door-label {
+  font-size: .8em;
+  color: #475569;
+  letter-spacing: .5px;
+}
+
+/* ── GAME HEADER ── */
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.game-title { font-size: 1.4em; font-weight: 700; }
+.level-tag { font-size: 0.8em; color: #64748b; margin-bottom: 2px; }
+.score-chip {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  padding: 8px 18px; border-radius: 999px;
+  font-size: 1em; font-weight: 600; white-space: nowrap;
+}
+
+.progress-track {
+  height: 5px; background: rgba(255,255,255,0.08);
+  border-radius: 99px; overflow: hidden; margin-bottom: 22px;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg,#38bdf8,#818cf8);
+  border-radius: 99px;
+  transition: width .5s ease;
+  width: 0%;
+}
+
+.diff-badge {
+  display: inline-block;
+  padding: 3px 12px; border-radius: 999px;
+  font-size: .75em; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.diff-Rookie       { background:#166534; color:#86efac; }
+.diff-Intermediate { background:#92400e; color:#fcd34d; }
+.diff-Advanced     { background:#7c2d12; color:#fb923c; }
+.diff-Expert       { background:#4c1d95; color:#c4b5fd; }
+.diff-Master       { background:#7f1d1d; color:#fca5a5; }
+
+.question-text {
+  font-size: 1.15em; line-height: 1.6;
+  color: #e2e8f0; margin-bottom: 28px;
+}
+
+/* ── BATHROOM WALL ── */
+.wall {
+  background: #c8bca8;
+  border-radius: 14px 14px 0 0;
+  padding: 18px 18px 0;
+  position: relative;
+  overflow: hidden;
+}
+/* tile lines on wall */
+.wall::before {
+  content:'';
+  position:absolute; inset:0;
+  background-image:
+    linear-gradient(rgba(0,0,0,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,0,0,.06) 1px, transparent 1px);
+  background-size: 30px 30px;
+  pointer-events: none;
+}
+
+.urinals-row {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  position: relative;
+  z-index: 1;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.wall-divider {
+  height: 10px;
+  background: linear-gradient(180deg, #b0a490, #c8bca8);
+  margin: 6px -18px;
+  border-top: 2px solid rgba(0,0,0,0.12);
+  border-bottom: 2px solid rgba(0,0,0,0.12);
+}
+
+.floor {
+  height: 18px;
+  background: linear-gradient(180deg, #7c5c1e, #5a4012);
+  border-radius: 0 0 14px 14px;
+  margin-bottom: 20px;
+}
+
+/* ── URINAL SLOT ── */
+.urinal-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.person-above {
+  font-size: 26px;
+  height: 36px;
+  display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0;
+  transition: opacity .3s;
+  pointer-events: none;
+  user-select: none;
+}
+.urinal-slot.occ .person-above { opacity: 1; }
+
+.urinal-body {
+  width: 44px;
+  height: 62px;
+  background: linear-gradient(160deg, #ffffff 0%, #e8e8e8 50%, #d0d0d0 100%);
+  border: 2px solid #bbb;
+  border-radius: 8px 8px 26px 26px;
+  position: relative;
+  transition: transform .15s, box-shadow .15s, background .2s, border-color .2s;
+  box-shadow: inset 0 3px 5px rgba(255,255,255,.7), 2px 5px 10px rgba(0,0,0,.35);
+}
+
+/* flush pipe */
+.urinal-body::before {
+  content:'';
+  position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+  width:10px; height:11px;
+  background: linear-gradient(#ccc,#aaa);
+  border-radius: 3px 3px 0 0;
+}
+
+/* drain */
+.urinal-body::after {
+  content:'';
+  position:absolute; bottom:9px; left:50%; transform:translateX(-50%);
+  width:20px; height:5px;
+  background:#b0b0b0;
+  border-radius:50%;
+  box-shadow: inset 0 2px 3px rgba(0,0,0,.3);
+}
+
+.urinal-water {
+  position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+  width:28px; height:10px;
+  background: rgba(100,190,230,.55);
+  border-radius:50%;
+  opacity:0;
+  transition: opacity .3s;
+}
+.urinal-slot.occ .urinal-water { opacity:1; }
+
+/* empty → clickable */
+.urinal-slot.empty .urinal-body { cursor:pointer; }
+.urinal-slot.empty .urinal-body:hover {
+  background: linear-gradient(160deg,#eef6ff,#ddeeff,#cce0ff);
+  border-color:#7ec8ff;
+  transform: translateY(-4px);
+  box-shadow: inset 0 3px 5px rgba(255,255,255,.7), 0 8px 20px rgba(56,189,248,.4);
+}
+
+/* result states */
+.urinal-slot.sel-correct .urinal-body {
+  background: linear-gradient(160deg,#d1fae5,#a7f3d0);
+  border-color:#34d399;
+  box-shadow: 0 0 0 3px rgba(52,211,153,.3), 0 8px 20px rgba(52,211,153,.35);
+  transform: translateY(-4px);
+  cursor: default;
+}
+.urinal-slot.sel-wrong .urinal-body {
+  background: linear-gradient(160deg,#fee2e2,#fca5a5);
+  border-color:#f87171;
+  box-shadow: 0 0 0 3px rgba(248,113,113,.3), 0 8px 16px rgba(248,113,113,.3);
+  animation: shake .4s ease;
+  cursor: default;
+}
+.urinal-slot.show-correct .urinal-body {
+  background: linear-gradient(160deg,#d1fae5,#a7f3d0);
+  border-color:#34d399;
+  box-shadow: 0 0 0 3px rgba(52,211,153,.25);
+  cursor: default;
+}
+
+@keyframes shake {
+  0%,100% { transform:translateX(0); }
+  20%     { transform:translateX(-6px); }
+  40%     { transform:translateX(6px); }
+  60%     { transform:translateX(-4px); }
+  80%     { transform:translateX(4px); }
+}
+
+/* ── FEEDBACK ── */
+.feedback {
+  padding: 14px 18px;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-size:.95em;
+  display: none;
+  margin-bottom: 16px;
+}
+.feedback.correct {
+  background: rgba(52,211,153,.12);
+  border: 1px solid rgba(52,211,153,.35);
+  color: #6ee7b7;
+  text-align: center;
+  font-size: 2.5em;
+}
+.feedback.wrong {
+  background: rgba(248,113,113,.12);
+  border: 1px solid rgba(248,113,113,.35);
+  color: #fca5a5;
+  text-align: center;
+  font-size: 2.5em;
+}
+
+/* ── BUTTONS ── */
+.btn {
+  padding: 11px 28px;
+  border: none; border-radius: 999px;
+  font-size: 1em; font-weight: 700;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+.btn-blue {
+  background: linear-gradient(135deg,#38bdf8,#6366f1);
+  color: #fff;
+}
+.btn-blue:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(99,102,241,.4);
+}
+
+.auto-bar {
+  height: 4px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  display: none;
+}
+.auto-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #34d399, #38bdf8);
+  border-radius: 99px;
+  width: 0%;
+  transition: width 3s linear;
+}
+.action-row { display:flex; justify-content:flex-end; }
+#next-btn { display:none; }
+
+@keyframes popIn {
+  0%   { transform: scale(0.2) rotateX(30deg); opacity: 0; }
+  65%  { transform: scale(1.04) rotateX(-3deg); opacity: 1; }
+  100% { transform: scale(1) rotateX(0deg); opacity: 1; }
+}
+#end.active {
+  animation: popIn .55s cubic-bezier(.34,1.56,.64,1) forwards;
+  transform-origin: center center;
+}
+
+/* ── MILESTONE ── */
+.milestone-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.75);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+}
+.milestone-overlay.active { display: flex; }
+.milestone-card {
+  background: linear-gradient(160deg,#1e293b,#0f172a);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 24px;
+  padding: 44px 40px 32px;
+  text-align: center;
+  max-width: 340px;
+  width: 90%;
+  animation: popIn .55s cubic-bezier(.34,1.56,.64,1) forwards;
+  box-shadow: 0 24px 60px rgba(0,0,0,.6);
+}
+.ms-icon { font-size: 4em; margin-bottom: 12px; }
+.ms-title { font-size: 1.5em; font-weight: 800; margin-bottom: 10px; }
+.ms-msg { color: #94a3b8; font-size: .95em; line-height: 1.6; margin-bottom: 24px; }
+.ms-bar {
+  height: 5px;
+  background: rgba(255,255,255,.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.ms-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg,#818cf8,#38bdf8);
+  border-radius: 99px;
+  width: 0%;
+}
+
+/* ── END SCREEN ── */
+.end-icon { font-size:3.5em; text-align:center; margin-bottom:10px; }
+.end-title { font-size:2em; font-weight:800; text-align:center; margin-bottom:6px; }
+.final-score {
+  font-size: 4.5em; font-weight: 900;
+  text-align: center; margin: 14px 0 6px;
+  background: linear-gradient(135deg,#38bdf8,#818cf8);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.final-grade { font-size:1.4em; text-align:center; margin-bottom:8px; }
+.final-msg { color:#94a3b8; text-align:center; margin-bottom:24px; line-height:1.6; }
+.score-track {
+  height: 16px;
+  background: rgba(255,255,255,.08);
+  border-radius: 999px;
+  overflow: hidden; margin-bottom: 28px;
+}
+.score-fill {
+  height:100%;
+  background: linear-gradient(90deg,#38bdf8,#34d399);
+  border-radius:999px;
+  transition: width 1s ease;
+  width: 0%;
+}
+</style>
+</head>
+<body>
+
+<canvas id="fireworks-canvas" style="position:fixed;inset:0;pointer-events:none;display:none;z-index:300;"></canvas>
+
+<!-- ══ MILESTONE ══ -->
+<div id="milestone" class="milestone-overlay">
+  <div class="milestone-card">
+    <div id="ms-icon" class="ms-icon"></div>
+    <div id="ms-title" class="ms-title"></div>
+    <div class="ms-bar"><div id="ms-bar-fill" class="ms-bar-fill"></div></div>
+  </div>
+</div>
+
+<!-- ══ WELCOME ══ -->
+<div id="welcome" class="card screen active">
+  <div class="welcome-icon">🚹</div>
+  <div class="welcome-title">The Urinal Game</div>
+  <div class="welcome-sub">
+    Can you navigate the unwritten laws of men's room etiquette?
+  </div>
+
+  <div class="rules-box">
+    <h3>📋 The Code</h3>
+    <ul>
+      <li>🟦 Blue urinals are <strong>available</strong> — click to pick one</li>
+      <li>🚹 Occupied urinals are already in use — do not disturb</li>
+    </ul>
+  </div>
+
+  <div class="center">
+    <div class="door-wrap" onclick="startGame()" title="Enter">
+      <div class="door-frame">
+        <div class="door-panel">
+          <div class="door-sign">🚹</div>
+          <div class="door-knob"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game" class="card screen">
+  <div class="game-header">
+    <div class="game-title">🚹 Urinal Game</div>
+    <div class="score-chip">Score: <span id="score-val">0</span></div>
+  </div>
+
+  <div class="wall">
+    <div id="urinals-container"></div>
+  </div>
+  <div class="floor"></div>
+
+  <div id="feedback" class="feedback"></div>
+
+  <div id="auto-bar" class="auto-bar">
+    <div id="auto-bar-fill" class="auto-bar-fill"></div>
+  </div>
+
+  <div class="action-row">
+    <button id="next-btn" class="btn btn-blue" onclick="nextLevel()">Next →</button>
+  </div>
+</div>
+
+<!-- ══ END ══ -->
+<div id="end" class="card screen">
+  <div class="end-icon" id="end-icon">🏆</div>
+  <div class="end-title">Game Complete!</div>
+  <div class="final-score" id="final-score">0/10</div>
+  <div class="final-grade" id="final-grade"></div>
+  <div style="color:#64748b; font-size:.95em; margin-bottom:6px;" id="level-reached"></div>
+  <div class="final-msg" id="final-msg"></div>
+  <div class="score-track">
+    <div class="score-fill" id="score-fill"></div>
+  </div>
+  <div class="center">
+    <button class="btn btn-blue" onclick="stopFireworks(); showScreen('welcome')">Play Again →</button>
+  </div>
+</div>
+
+<script>
+// Levels 1-10:  single row. occ entries are {r:0, c}
+// Levels 11-20: two rows.   occ entries are {r:0|1, c}
+// Rules:
+//   Same row: never pick adjacent (|col diff|=1) to an occupied urinal
+//   Two-row:  also never pick directly opposite (other row, same col) an occupied urinal
+//   Both rules waived only when every empty urinal would violate them (forced)
+
+const LEVELS = [
+  // ── SINGLE ROW ──────────────────────────────────────────────────────────
+  {
+    rows:1, cols:5, occ:[{r:0,c:0}], diff:"Rookie",
+    why:"Left end taken. Buffer rule: leave 2 empty between you and the next guy. Pick from the right side."
+  },
+  {
+    rows:1, cols:6, occ:[{r:0,c:2}], diff:"Rookie",
+    why:"Middle-ish is taken. His buffer eats the spots on either side. Only the far right is clear."
+  },
+  {
+    rows:1, cols:7, occ:[{r:0,c:3}], diff:"Intermediate",
+    why:"Exact center. His buffer blocks 2 in each direction. Only the ends survive."
+  },
+  {
+    rows:1, cols:7, occ:[{r:0,c:0},{r:0,c:6}], diff:"Intermediate",
+    why:"Both ends are taken. No hiding at the corners this time — the only safe spot is in the middle."
+  },
+  {
+    rows:1, cols:8, occ:[{r:0,c:0},{r:0,c:4}], diff:"Intermediate",
+    why:"Left end and middle taken. Their buffers leave only the far right uncovered."
+  },
+  {
+    rows:1, cols:8, occ:[{r:0,c:0},{r:0,c:7}], diff:"Advanced",
+    why:"Both ends claimed. The buffer from each pushes inward — only two middle spots survive."
+  },
+  {
+    rows:1, cols:10, occ:[{r:0,c:4},{r:0,c:5}], diff:"Advanced",
+    why:"Adjacent pair = talking. Their no-go zone expands to 3 each side. You need to go far."
+  },
+  {
+    rows:1, cols:10, occ:[{r:0,c:4},{r:0,c:5},{r:0,c:9}], diff:"Advanced",
+    why:"Talking pair in the middle, right end taken. Only the far left survives."
+  },
+  {
+    rows:1, cols:9, occ:[{r:0,c:0},{r:0,c:8}], diff:"Expert",
+    why:"Both ends taken again — but this time the buffers leave a wider middle gap. Three spots safe, none at the walls."
+  },
+  {
+    rows:1, cols:12, occ:[{r:0,c:4},{r:0,c:5},{r:0,c:9},{r:0,c:10}], diff:"Master",
+    why:"Two talking pairs. Their combined exclusion zones cover almost the whole row. One survivor at the far left."
+  },
+  // ── TWO ROWS ────────────────────────────────────────────────────────────
+  {
+    rows:2, cols:6, occ:[{r:0,c:2},{r:1,c:4}], diff:"Advanced",
+    why:"Two rows now. Diagonal rule: don't stand opposite or diagonally to anyone. Bottom-left is the only clean spot."
+  },
+  {
+    rows:2, cols:8, occ:[{r:0,c:0},{r:0,c:7},{r:1,c:0},{r:1,c:7}], diff:"Advanced",
+    why:"All four corners occupied. You can't hide at the ends in any row — find the safe middle zone."
+  },
+  {
+    rows:2, cols:7, occ:[{r:0,c:0},{r:0,c:6},{r:1,c:0},{r:1,c:6}], diff:"Expert",
+    why:"All corners taken in a tighter grid. The buffers squeeze hard — only one column survives in each row."
+  },
+  {
+    rows:2, cols:10, occ:[{r:0,c:0},{r:0,c:9},{r:1,c:0},{r:1,c:9},{r:0,c:5}], diff:"Expert",
+    why:"All corners + a center blocker. Diagonal shadows from every direction leave exactly one safe spot."
+  },
+  {
+    rows:2, cols:9, occ:[{r:0,c:0},{r:0,c:8},{r:0,c:4},{r:0,c:5}], diff:"Expert",
+    why:"Top row: corners taken plus a talking pair in the middle. Their diagonal shadows make row 2 mostly off-limits too."
+  },
+  {
+    rows:2, cols:10, occ:[{r:0,c:0},{r:0,c:9},{r:0,c:4},{r:0,c:5},{r:1,c:2}], diff:"Master",
+    why:"Talking pair, corners, and an extra blocker in row 2. One spot hides on the far right of row 2."
+  },
+  {
+    rows:2, cols:11, occ:[{r:0,c:0},{r:0,c:5},{r:1,c:3},{r:1,c:8}], diff:"Master",
+    why:"Four occupied across both rows with overlapping diagonal zones. Only the far right of the top row breathes."
+  },
+  {
+    rows:2, cols:11, occ:[{r:0,c:3},{r:0,c:4},{r:1,c:0},{r:1,c:7},{r:1,c:8}], diff:"Master",
+    why:"Talking pair at top, bottom-left taken, talking pair at bottom-right. One last corner untouched at top-right."
+  },
+  {
+    rows:2, cols:9, occ:[{r:0,c:0},{r:0,c:1},{r:0,c:2},{r:0,c:3},{r:0,c:5},{r:0,c:6}], diff:"Master",
+    why:"Top row is nearly full — two massive talking clusters. Their diagonal blast radius covers almost all of row 2. One spot hides."
+  },
+  {
+    rows:2, cols:9, occ:[{r:0,c:0},{r:0,c:1},{r:0,c:2},{r:0,c:3},{r:0,c:4},{r:0,c:6},{r:1,c:0}], diff:"Master",
+    why:"Seven occupied. One giant cluster, a stray, and the bottom-left gone. The last safe spot is invisible until you know every rule."
+  },
+];
+
+// ── VALIDITY ──────────────────────────────────────────────────────────────
+
+function isBad(r, c, lv) {
+  return lv.occ.some(o => {
+    if (o.r === r) {
+      const diff = Math.abs(o.c - c);
+      const talking = lv.occ.some(oo => oo.r === o.r && Math.abs(oo.c - o.c) === 1);
+      return talking ? diff <= 3 : diff <= 2;  // talking cluster = bigger no-go zone
+    }
+    if (lv.rows === 2) return Math.abs(o.c - c) <= 1;
+    return false;
+  });
+}
+
+function getValid(lv) {
+  const empty = [];
+  for (let r = 0; r < lv.rows; r++)
+    for (let c = 0; c < lv.cols; c++)
+      if (!lv.occ.some(o => o.r === r && o.c === c))
+        empty.push({r, c});
+  const safe = empty.filter(({r, c}) => !isBad(r, c, lv));
+  return safe.length > 0 ? safe : empty;
+}
+
+// ── GAME STATE ────────────────────────────────────────────────────────────
+
+let level = 0, score = 0, answered = false;
+
+function $(id) { return document.getElementById(id); }
+
+function showScreen(id) {
+  ['welcome','game','end'].forEach(s => $(s).classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function startGame() {
+  level = 0; score = 0;
+  $('score-val').textContent = 0;
+  showScreen('game');
+  renderLevel();
+}
+
+function renderLevel() {
+  answered = false;
+  $('score-val').textContent = score;
+  const fb = $('feedback');
+  fb.style.display = 'none'; fb.className = 'feedback';
+  $('next-btn').style.display = 'none';
+  const ab = $('auto-bar');
+  ab.style.display = 'none';
+  $('auto-bar-fill').style.transition = 'none';
+  $('auto-bar-fill').style.width = '0%';
+  buildUrinals(LEVELS[level]);
+}
+
+function buildUrinals(lv) {
+  const container = $('urinals-container');
+  container.innerHTML = '';
+
+  for (let r = 0; r < lv.rows; r++) {
+    if (r === 1) {
+      const div = document.createElement('div');
+      div.className = 'wall-divider';
+      container.appendChild(div);
+    }
+    const rowEl = document.createElement('div');
+    rowEl.className = 'urinals-row';
+
+    for (let c = 0; c < lv.cols; c++) {
+      const isOcc = lv.occ.some(o => o.r === r && o.c === c);
+      const slot = document.createElement('div');
+      slot.className = `urinal-slot ${isOcc ? 'occ' : 'empty'}`;
+      slot.dataset.r = r;
+      slot.dataset.c = c;
+
+      const person = document.createElement('div');
+      person.className = 'person-above';
+      person.textContent = '🚹';
+
+      const body = document.createElement('div');
+      body.className = 'urinal-body';
+      const water = document.createElement('div');
+      water.className = 'urinal-water';
+      body.appendChild(water);
+
+      slot.appendChild(person);
+      slot.appendChild(body);
+
+      if (!isOcc) body.addEventListener('click', () => pick(r, c));
+      rowEl.appendChild(slot);
+    }
+    container.appendChild(rowEl);
+  }
+}
+
+function pick(r, c) {
+  if (answered) return;
+  answered = true;
+
+  const lv = LEVELS[level];
+  const valid = getValid(lv);
+  const correct = valid.some(v => v.r === r && v.c === c);
+  if (correct) score++;
+  $('score-val').textContent = score;
+
+  document.querySelectorAll('.urinal-slot').forEach(slot => {
+    const sr = parseInt(slot.dataset.r), sc = parseInt(slot.dataset.c);
+    slot.style.pointerEvents = 'none';
+    if (sr === r && sc === c) slot.classList.add(correct ? 'sel-correct' : 'sel-wrong');
+    if (!correct && valid.some(v => v.r === sr && v.c === sc)) slot.classList.add('show-correct');
+  });
+
+  const fb = $('feedback');
+  fb.style.display = 'block';
+  if (correct) {
+    fb.className = 'feedback correct';
+    fb.innerHTML = `✅`;
+  } else {
+    fb.className = 'feedback wrong';
+    fb.innerHTML = `❌`;
+  }
+
+  const ab = $('auto-bar');
+  ab.style.display = 'block';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $('auto-bar-fill').style.transition = 'width 1s linear';
+    $('auto-bar-fill').style.width = '100%';
+  }));
+  setTimeout(correct ? nextLevel : showEnd, 1000);
+}
+
+const MILESTONES = {
+  5:  { icon:'🔥', title:"Abhi tak koi scene nahi. Ek dum bindaas!" },
+  10: { icon:'🚀', title:"Do deewarein dekh ke ghabra gaya? Chal, himmat rakh bhai." },
+  15: { icon:'😤', title:"Bathroom ka PhD bas ek kadam door. Almost, yaar." },
+};
+
+function showMilestone(afterMs) {
+  const ms = MILESTONES[level];
+  $('ms-icon').textContent = ms.icon;
+  $('ms-title').textContent = ms.title;
+  const fill = $('ms-bar-fill');
+  fill.style.transition = 'none';
+  fill.style.width = '0%';
+  const overlay = $('milestone');
+  overlay.classList.add('active');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    fill.style.transition = 'width 3s linear';
+    fill.style.width = '100%';
+  }));
+  setTimeout(() => {
+    overlay.classList.remove('active');
+    afterMs();
+  }, 3000);
+}
+
+function nextLevel() {
+  level++;
+  if (level >= LEVELS.length) { showEnd(); return; }
+  if (MILESTONES[level]) {
+    showMilestone(renderLevel);
+  } else {
+    renderLevel();
+  }
+}
+
+let fireworksInterval = null;
+let fireworksRunning = false;
+
+function launchFireworks() {
+  const canvas = $('fireworks-canvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.display = 'block';
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  fireworksRunning = true;
+
+  function burst(x, y) {
+    const hue = Math.random() * 360;
+    for (let i = 0; i < 80; i++) {
+      const angle = (Math.PI * 2 / 80) * i;
+      const speed = Math.random() * 5 + 2;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        alpha: 1,
+        color: `hsl(${hue + Math.random() * 40}, 100%, 60%)`,
+        r: Math.random() * 3 + 1,
+      });
+    }
+  }
+
+  fireworksInterval = setInterval(() => {
+    burst(Math.random() * canvas.width, Math.random() * canvas.height * 0.65);
+  }, 400);
+
+  function animate() {
+    if (!fireworksRunning) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.display = 'none';
+      return;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.08;
+      p.alpha -= 0.014;
+      if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+function stopFireworks() {
+  fireworksRunning = false;
+  clearInterval(fireworksInterval);
+}
+
+function showEnd() {
+  showScreen('end');
+  $('final-score').textContent = `${score}/${LEVELS.length}`;
+  $('level-reached').textContent = `Reached level ${level} of ${LEVELS.length}`;
+  if (score === LEVELS.length) launchFireworks();
+
+  setTimeout(() => {
+    $('score-fill').style.width = `${(score / LEVELS.length) * 100}%`;
+  }, 100);
+
+  const tiers = [
+    { min:20, icon:'🏆', grade:'Bathroom ka Badshah',     msg:"Tu jaata hai, log apne aap jagah de dete hain. Ek number legend. Sacchi mein." },
+    { min:16, icon:'🥇', grade:'Gap Keeper Bhai',         msg:"Tune kabhi kisi ko uncomfortable nahi kiya. Desh ko tujh par garv hai, yaar." },
+    { min:12, icon:'😎', grade:'Jugaadu Khiladi',         msg:"Chalo chalega. Suspicious zaroor lagta hai, par abhi tak kuch nahi hua. Touch wood." },
+    { min: 6, icon:'😬', grade:'Seedha Creep',            msg:"Bhai tune pakka kisi ke saath kandha milaya hoga anjaane mein. Ek baar nahi, baar baar." },
+    { min: 0, icon:'💀', grade:'Bathroom ka Danga',       msg:"Tujhe dekh ke logo ko suddenly yaad aata hai ki unhe bahar koi zaruri kaam tha." },
+  ];
+
+  const t = tiers.find(t => score >= t.min);
+  $('end-icon').textContent = t.icon;
+  $('final-grade').textContent = t.grade;
+  $('final-msg').textContent = t.msg;
+}
+</script>
+</body>
+</html>
